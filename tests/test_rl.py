@@ -104,3 +104,19 @@ def test_short_training_learns_something():
     v_trained = policy_value(agent.quotes)[0, 30]
     assert v_trained > 25 > 0 > v_untrained
     assert curve[0][:2] == (1, 200)   # eval_every > n_iters 时只记第一个点
+
+
+def test_flat_cost_control_model_recovers_c_plus_one_over_k():
+    """对照模型（每笔固定成本 c，与库存方向无关）：DP 的空仓半价差接近 c + 1/k，
+    A-S + c 接近最优；原环境的模型里同侧跳动会帮剩余库存，所以最优值更高。"""
+    kw = dict(informed_share=0.5, impact=2.0)
+    flat = DPPolicy(DEFAULT_LEVELS, DEFAULT_LEVELS, flat_cost=True, **kw)
+    env_model = DPPolicy(DEFAULT_LEVELS, DEFAULT_LEVELS, **kw)
+    db, da = flat.quotes(np.array([0]), 100)
+    assert abs((db[0] + da[0]) / 2 - (1.0 + 1 / P.k)) < 0.1
+    assert flat.value < env_model.value
+    strat = AvellanedaStoikov(0.1)
+    from mm_sim import Widened
+    as_c = Widened(strat, 1.0)
+    v = policy_value(lambda q, t: as_c.quote(t, np.full(q.shape, P.S0), q, P), flat_cost=True, **kw)[0, 30]
+    assert flat.value - 1.0 < v <= flat.value
