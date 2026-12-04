@@ -1,6 +1,15 @@
+# 环境与缓存
 .venv/
 __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 .DS_Store
+
+# 运行产物（由实验脚本生成，不提交）
 experiments/results/
+logs/
+.run.lock
+
+# 第三方数据和论文缓存（只提交下载脚本，不提交数据本身）
+data/cache/
+paper/cache/
