@@ -60,6 +60,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # numpy, ma
 | RL environment baselines | `.venv/bin/python experiments/m7_env_demo.py` | table in terminal |
 | Q-learning: train + evaluate | `.venv/bin/python experiments/rl1_q_learning.py` | `rl_training_curves.png`, `rl_policy.png`; a few minutes on a 10-process pool |
 | Q-learning: re-evaluate without retraining | `.venv/bin/python experiments/rl1_q_learning.py --eval-only` | reuses the Q-tables a training run wrote to `experiments/results/rl/` (not committed; run training first) |
+| Interactive quoting game (human vs A-S) | `.venv/bin/python play.py` (`--informed`, `--seed N`, `--hint`) | terminal game; bot score references: `experiments/game_benchmarks.py` |
 
 Seeds are fixed in each script; a fresh clone reproduces the numbers above exactly. Code: `mm_sim/market.py` (price and fills), `strategies.py` (fixed, A-S, widened), `simulator.py` (vectorised loop), `metrics.py`, `env.py` / `vec_env.py` (gym-style env), `rl.py` (double Q-learning), `dp.py` (exact DP).
 
