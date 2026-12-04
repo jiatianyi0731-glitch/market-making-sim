@@ -61,11 +61,25 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # numpy, ma
 | Q-learning: train + evaluate | `.venv/bin/python experiments/rl1_q_learning.py` | `rl_training_curves.png`, `rl_policy.png`; a few minutes on a 10-process pool |
 | Q-learning: re-evaluate without retraining | `.venv/bin/python experiments/rl1_q_learning.py --eval-only` | reuses the Q-tables a training run wrote to `experiments/results/rl/` (not committed; run training first) |
 | Interactive quoting game (human vs A-S) | `.venv/bin/python play.py` (`--informed`, `--seed N`, `--hint`) | terminal game; bot score references: `experiments/game_benchmarks.py` |
+| Real-data calibration (Binance BTCUSDT/ETHUSDT) | `python data/download_binance.py` then `.venv/bin/python experiments/calibrate_real.py` | `calibration_real.png`; ~60 MB of data downloaded to `data/cache/` (not committed) |
 
 Seeds are fixed in each script; a fresh clone reproduces the numbers above exactly. Code: `mm_sim/market.py` (price and fills), `strategies.py` (fixed, A-S, widened), `simulator.py` (vectorised loop), `metrics.py`, `env.py` / `vec_env.py` (gym-style env), `rl.py` (double Q-learning), `dp.py` (exact DP).
+
+## Real-data calibration
+
+Binance spot aggTrades for BTCUSDT and ETHUSDT, 2026-11-28 to 11-30 (4.2M trades); units are bps and seconds. A virtual quote at ref ± δ is re-posted every second (ref = median of the last 5 trade prices; the spread is one tick) and counts as filled when a taker trade reaches it.
+
+- **Parameters.** σ = 0.5–1.0 bps/√s, k = 0.9–1.5 per bp, A = 0.11–0.26 per s. Over a one-hour session, σ√T·k = 49, versus 3 under the paper's parameters: inventory risk dominates spread income.
+- **A-S vs fixed spread holds, more strongly.** Re-running M5 with BTC parameters: Sharpe 6.05 vs 0.67 at γ = 0.001 (paper parameters: 9.98 vs 5.19).
+- **Adverse selection holds, but widening by a constant c does not fix it.** The 10-second markout is −1.2 to −1.7 bps per fill at every δ from 0.25 to 4 bps for both symbols (−0.97 to −1.40 day by day at δ = 1 bp). Re-quoting every 0.1 s or every 10 s instead of every 1 s still loses 1.15–2.33 bps per fill, so the loss does not come from slow re-quoting. In A-S a fill at δ leaves the mid unchanged; in the data the price has to travel δ to reach the quote, then moves about 1.2 bps further. So c(δ) ≈ δ + 1.2 rather than a constant. The constant-c model predicts +91 bps·units/hour at its optimum δ* = 2.09 bps; the data gives −143 at δ = 2 and is negative at every δ.
+
+![Real-data calibration](experiments/figures/calibration_real.png)
+
+*Fill intensity with exponential fit for 0.5 / 1 / 5 s windows (top left); markout vs horizon (top right); expected hourly PnL of a fixed spread, model vs data (bottom left); A-S vs fixed spread with BTC-calibrated parameters (bottom right).*
 
 ## Limitations
 
 - **Adverse-selection model.** In `InformedMarket` the direction of the post-fill jump is set by which side filled, and informed traders are attracted by a closer quote exactly as uninformed ones are. When A-S is long it moves its ask closer → more ask fills → more upward jumps → the remaining long inventory gains. Part of A-S's smaller loss relative to the fixed spread is therefore an artefact of the model. Real informed traders know the direction before they trade, independent of the market maker's inventory, and inventory skew does not help against them.
 - **Consequence for RL.** The Q-learning agent was trained in this environment and exploits the same mechanic: it skews more steeply than the DP optimum to close inventory into same-side jumps. Under the flat-cost control model (fixed loss c per fill), A-S + c is near-optimal (10.9 vs 11.4) and the agent scores −1.4. The informed-market result shows what a policy trained in a simulator can exploit, not a tradable edge.
+- **Calibration data.** Trades only, no order book: the mid is a proxy and queue position is unknown. The fill rule assumes the front of the queue, which is optimistic, because touch-and-bounce fills are the profitable ones. No fees. Fills are not Poisson: k falls from 1.41 to 0.74 as the window grows from 0.5 to 5 s, so A and k are reported for a 1 s re-quote interval. Three days, two crypto spot symbols.
 - **Hyperparameter selection.** RL hyperparameters were chosen with training seed 0 and the DP exact values, which is an effectively infinite validation set available only in a simulator. Test seeds were used once.
